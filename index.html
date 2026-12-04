@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Monitor settings</title>
+<style>
+  :root {
+    --bg: #0e1621; --card: #17212b; --card2: #1f2c3a; --text: #f1f4f7; --muted: #8b9aa9;
+    --accent: #3d8bfd; --on: #34c38f; --off: #3a4756; --line: #263443; --warn: #f0a23a; --nuka: #f08a3c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { padding: 14px 14px 150px; max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 21px; margin: 6px 4px 2px; font-weight: 700; letter-spacing: .1px; }
+  .sub { color: var(--muted); font-size: 13.5px; margin: 0 4px 14px; }
+  .banner { display: none; background: #3a2c12; color: #ffd9a0; border: 1px solid #5a4318; border-radius: 12px;
+    padding: 10px 12px; font-size: 13.5px; margin-bottom: 12px; }
+  .banner.show { display: block; }
+  .page { display: none; } .page.show { display: block; }
+  .sec { color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: .7px; margin: 18px 6px 7px; }
+  .card { background: var(--card); border-radius: 16px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-bottom: 1px solid var(--line);
+    min-height: 60px; cursor: pointer; user-select: none; }
+  .row:last-child { border-bottom: 0; }
+  .row.locked { cursor: default; }
+  .ico { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; background: var(--card2);
+    display: grid; place-items: center; font-size: 17px; }
+  .lbl { flex: 1; min-width: 0; }
+  .lbl b { display: block; font-weight: 600; font-size: 15.5px; }
+  .lbl span { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+  .sw { position: relative; width: 50px; height: 30px; flex: 0 0 50px; border-radius: 30px; background: var(--off);
+    transition: background .18s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; transition: transform .18s; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .row.on .sw { background: var(--on); } .row.on .sw::after { transform: translateX(20px); }
+  .row.locked .sw { opacity: .55; }
+  .lock { font-size: 11.5px; color: var(--warn); margin-left: 6px; font-weight: 600; }
+  .co { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cobox { background: var(--card); border-radius: 16px; padding: 14px; cursor: pointer; border: 2px solid transparent;
+    transition: border-color .18s, opacity .18s; opacity: .55; user-select: none; }
+  .cobox.on { border-color: var(--on); opacity: 1; }
+  .cobox .nm { font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .cobox .st { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .dot.n { background: var(--nuka); }
+  .btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 12px 14px 14px; }
+  .pb { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 11px 4px; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+  .pb.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .times { display: none; gap: 10px; padding: 0 14px 14px; align-items: center; color: var(--muted); font-size: 14px; }
+  .times.show { display: flex; }
+  select { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 10px; font-size: 15px; flex: 1; }
+  .sum { color: var(--muted); font-size: 13px; margin: 14px 6px 0; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(14,22,33,.94); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
+  .barin { max-width: 560px; margin: 0 auto; }
+  .save { width: 100%; border: 0; border-radius: 14px; padding: 14px; font-size: 16.5px; font-weight: 700;
+    background: var(--accent); color: #fff; cursor: pointer; }
+  .save:disabled { background: var(--off); color: var(--muted); cursor: default; }
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin-top: 8px; }
+  .tab { background: none; border: 0; color: var(--muted); font-size: 12.5px; padding: 6px 0 2px; cursor: pointer; }
+  .tab i { display: block; font-style: normal; font-size: 19px; line-height: 1.15; }
+  .tab.sel { color: var(--accent); font-weight: 600; }
+  .secrow { display: flex; align-items: flex-end; justify-content: space-between; margin: 18px 6px 7px; }
+  .secrow .sec { margin: 0; }
+  .allb { display: flex; gap: 6px; margin: 4px 2px 0; }
+  .ab { flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 4px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .cnt { color: var(--muted); font-size: 12.5px; }
+  .note { background: #14283d; border: 1px solid #1f3d5c; color: #cfe3f7; border-radius: 12px; padding: 10px 12px;
+    font-size: 13.5px; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<div class="banner" id="banner"></div>
+<h1 id="hello">Monitor settings</h1>
+<p class="sub">Choose what the bot sends you in private. The groups do not change.</p>
+
+<div class="page show" id="p-home">
+  <div class="sec">Companies</div>
+  <div class="co">
+    <div class="cobox" data-k="vanner"><div class="nm"><span class="dot"></span>Vanner</div><div class="st"></div></div>
+    <div class="cobox" data-k="nuka"><div class="nm"><span class="dot n"></span>NUKA</div><div class="st"></div></div>
+  </div>
+  <div class="sec">Pause</div>
+  <div class="card">
+    <div class="row locked"><div class="ico">🔕</div><div class="lbl"><b>Pause everything</b><span id="pauseTxt">Not paused</span></div></div>
+    <div class="btns">
+      <button class="pb" data-p="60">1 hour</button><button class="pb" data-p="240">4 hours</button><button class="pb" data-p="0">Off</button>
+    </div>
+  </div>
+  <div class="sec">Quiet hours</div>
+  <div class="card">
+    <div class="row" data-k="quiet"><div class="ico">🌙</div><div class="lbl"><b>Quiet hours</b><span>Nothing is sent in this time, every day</span></div><div class="sw"></div></div>
+    <div class="times" id="times">From <select id="qf"></select> to <select id="qt"></select></div>
+  </div>
+  <div class="sec">Only HOT</div>
+  <div class="card">
+    <div class="row" data-k="hot"><div class="ico">🔥</div><div class="lbl"><b>HOT loads only</b><span>Load alerts only for HOT loads and HOT brokers</span></div><div class="sw"></div></div>
+  </div>
+  <p class="sum" id="sum"></p>
+</div>
+<div class="page" id="p-loads"></div>
+<div class="page" id="p-safety"></div>
+<div class="page" id="p-trailers"></div>
+<div class="page" id="p-reports"></div>
+
+<div class="bar"><div class="barin">
+  <button class="save" id="save" disabled>No changes</button>
+  <div class="tabs">
+    <button class="tab sel" data-t="home"><i>🏠</i>Home</button>
+    <button class="tab" data-t="loads"><i>🚚</i>Loads</button>
+    <button class="tab" data-t="safety"><i>🛡️</i>Safety</button>
+    <button class="tab" data-t="trailers"><i>🚛</i>Trailers</button>
+    <button class="tab" data-t="reports"><i>📄</i>Reports</button>
+  </div>
+</div></div>
+
+<script>
+(function () {
+  // Every automatic post of the bots has a switch. The bot opens this page with ?on=<names of the switches that are on>
+  // &p=<pause minutes left>&q=<from>-<to>&n=<first name>. Nothing else is in the address: no company data.
+  // [key, default, icon, title, text]; a string = section title.
+  // A switch this page does not know yet comes from the bot as &x=key|tab|icon|title|text|default;... and is shown
+  // under "New" on that tab, so a new alert or report needs no new upload of this page.
+  var PAGES = {
+    loads: ["Urgent",
+      ["esc",1,"🚨","Escalations","A broker is upset or threatening to take the load"],
+      ["cancel",1,"❌","Load cancelled","A broker cancelled a load or a tender"],
+      ["rc",1,"📄","Rate confirmation received","A broker sent a rate con"],
+      "No reply",
+      ["mail",0,"📧","Email no reply","A broker's email is waiting for an answer"],
+      ["tg",0,"💬","Telegram no reply","A driver's or broker's message is waiting"],
+      ["still",0,"⏳","Still no reply","Reminder that the same item is still unanswered"],
+      "Watch",
+      ["issue",1,"⚠️","Truck issues","Breakdown, accident, tire, mechanic"],
+      ["late",1,"⏰","Late trucks","30+ minutes late, or behind the ETA given by email"],
+      ["tight",0,"🟡","Tight ETA (late risk)","5–29 minutes late: keep an eye"],
+      ["gps",0,"📡","No GPS","Position lost on a moving load"],
+      ["pu",0,"🔢","No pickup number","Truck heading to the shipper without a PU number"],
+      "Detention",
+      ["dtn",1,"⏱️","Detention","Truck reached 3h 30m at the shipper or receiver"],
+      ["dtnout",0,"✅","Detention check-out","The truck left: final detention time"],
+      "Fleet",
+      ["ctc",1,"🚛","CTC check","Truck not compliant, delivering to CA, NV, OR or WA"]],
+    safety: ["Safety",
+      ["safe",1,"🚨","Safety alerts","Speeding 10+ mph over, hard brake, crash, near miss"],
+      ["repeat",1,"🔁","Repeat offender","The same driver with repeated events"],
+      ["safesum",0,"🛡️","Daily safety summary","7:00 AM: events per driver"],
+      ["cam",0,"📷","Camera check","8:00 AM: road photo from each dashcam"]],
+    trailers: ["Trailers",
+      ["drophook",0,"🔗","Drop / hook reports","Each trailer drop or hook"],
+      ["lost",0,"🔎","Lost trailers report","8:00 AM: trailers not seen lately"]],
+    reports: ["Every day",
+      ["hourly",1,"🕐","Hourly report","Who is behind and what is waiting"],
+      ["eod",1,"🌇","End of day","What is still open when the day ends"],
+      ["score",1,"📊","Tracker scorecard","Once a day: how fast each tracker answered"],
+      "Weekly",
+      ["weekly",1,"📑","Weekly PDF","Brokers, trackers, detention, safety"],
+      "System",
+      ["pcs",0,"📥","PCS export reminder","No new load file for 3 hours"],
+      ["catchup",0,"☀️","Catch-up summary","What was missed while the bot was off"]]
+  };
+  // These are posted in their own groups (with photos / clips). The bot does not copy them into the private chat:
+  // when a switch is turned ON it sends ONE message with the group's name and a join link, and nothing after that.
+  var NOTES = {
+    safety: "These are posted in the group “Vanner/NUKA Safety Monitoring”, with the dashcam clips. Turn one on and the bot sends you the group link once. It does not copy the alerts here.",
+    trailers: "These are posted in the group “Vanner & NUKA Trailer Infos”, with the photos. Turn one on and the bot sends you the group link once. It does not copy the reports here."
+  };
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  var q0 = new URLSearchParams(location.search), known = {}, added = {};
+  Object.keys(PAGES).forEach(function (pg) { PAGES[pg].forEach(function (it) { if (typeof it !== "string") known[it[0]] = 1; }); });
+  (q0.get("x") || "").split(";").forEach(function (it) {
+    var f = it.split("|");
+    if (f.length < 4 || !PAGES[f[1]] || known[f[0]] || !/^[a-z0-9_]{2,20}$/.test(f[0])) return;
+    if (!added[f[1]]) { PAGES[f[1]].push("New"); added[f[1]] = 1; }
+    PAGES[f[1]].push([f[0], f[5] === "1" ? 1 : 0, f[2].slice(0, 4), f[3].slice(0, 40), (f[4] || "").slice(0, 90)]); known[f[0]] = 1;
+  });
+  var KEYS = ["vanner","nuka","quiet","hot"], DEF = {vanner:1,nuka:1,quiet:0,hot:0}, PAGE_KEYS = {};
+  Object.keys(PAGES).forEach(function (pg) {
+    var root = document.getElementById("p-" + pg), card = null, html = "";
+    PAGE_KEYS[pg] = [];
+    html += '<div class="allb"><button class="ab" data-all="1" data-pg="' + pg + '">All on</button><button class="ab" data-all="0" data-pg="' + pg + '">All off</button></div>';
+    PAGES[pg].forEach(function (it) {
+      if (typeof it === "string") { html += (card ? "</div>" : "") + '<div class="sec">' + esc(it) + '</div><div class="card">'; card = 1; return; }
+      KEYS.push(it[0]); DEF[it[0]] = it[1]; PAGE_KEYS[pg].push(it[0]);
+      html += '<div class="row" data-k="' + esc(it[0]) + '"><div class="ico">' + esc(it[2]) + '</div><div class="lbl"><b>' + esc(it[3]) + '</b><span>' + esc(it[4]) + '</span></div><div class="sw"></div></div>';
+    });
+    root.innerHTML = (NOTES[pg] ? '<div class="note">' + NOTES[pg] + '</div>' : "") + html + "</div>";
+  });
+  var q = q0, st = {}, tg = null, on = q.get("on");
+  var onSet = {}; (on || "").split(",").forEach(function (k) { if (k) onSet[k] = 1; });
+  KEYS.forEach(function (k) { st[k] = on === null ? DEF[k] : (onSet[k] ? 1 : 0); });
+  var pause = parseInt(q.get("p") || "0", 10) || 0, pauseSet = null;
+  var qh = (q.get("q") || "22-6").split("-"), qf = parseInt(qh[0], 10), qt = parseInt(qh[1], 10);
+  if (isNaN(qf)) qf = 22; if (isNaN(qt)) qt = 6;
+  var first = JSON.stringify(st) + qf + "-" + qt;
+
+  function hr(h) { return (h % 12 || 12) + ":00 " + (h < 12 ? "AM" : "PM"); }
+  ["qf", "qt"].forEach(function (id) {
+    var el = document.getElementById(id);
+    for (var h = 0; h < 24; h++) { var o = document.createElement("option"); o.value = h; o.textContent = hr(h); el.appendChild(o); }
+    el.value = id === "qf" ? qf : qt;
+    el.onchange = function () { if (id === "qf") qf = +el.value; else qt = +el.value; draw(); };
+  });
+  if (q.get("n")) document.getElementById("hello").textContent = "Hi " + q.get("n").slice(0, 24);
+
+  function changed() { return JSON.stringify(st) + qf + "-" + qt !== first || pauseSet !== null; }
+  function draw() {
+    document.querySelectorAll("[data-k]").forEach(function (el) {
+      var k = el.getAttribute("data-k");
+      el.classList.toggle("on", !!st[k]);
+      var stEl = el.querySelector(".st"); if (stEl) stEl.textContent = st[k] ? "Updates on" : "Updates off";
+    });
+    document.getElementById("times").classList.toggle("show", !!st.quiet);
+    var p = pauseSet !== null ? pauseSet : pause;
+    document.getElementById("pauseTxt").textContent = p > 0 ? "Paused for " + (p >= 60 ? Math.round(p / 60 * 10) / 10 + " h" : p + " min") + (pauseSet !== null ? " after you save" : " more") : "Not paused";
+    document.querySelectorAll(".pb").forEach(function (b) { b.classList.toggle("sel", pauseSet !== null && +b.getAttribute("data-p") === pauseSet); });
+    var all = KEYS.slice(4), n = all.filter(function (k) { return st[k]; }).length;
+    var co = [st.vanner ? "Vanner" : "", st.nuka ? "NUKA" : ""].filter(Boolean).join(" + ") || "no company";
+    document.getElementById("sum").textContent = "You have " + n + " of " + all.length + " update types on for " + co + (st.hot ? ", load alerts for HOT only" : "") + ".";
+    var sv = document.getElementById("save"), ch = changed();
+    sv.disabled = !ch; sv.textContent = ch ? "Save" : "No changes";
+  }
+  document.querySelectorAll("[data-k]").forEach(function (el) {
+    el.addEventListener("click", function (e) {
+      if (e.target.tagName === "SELECT") return;
+      var k = el.getAttribute("data-k");
+      st[k] = st[k] ? 0 : 1;
+      if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.selectionChanged(); } catch (x) {} }
+      draw();
+    });
+  });
+  document.querySelectorAll(".ab").forEach(function (b) {
+    b.onclick = function () { PAGE_KEYS[b.getAttribute("data-pg")].forEach(function (k) { st[k] = +b.getAttribute("data-all"); }); draw(); };
+  });
+  document.querySelectorAll(".pb").forEach(function (b) { b.onclick = function () { pauseSet = +b.getAttribute("data-p"); draw(); }; });
+  document.querySelectorAll(".tab").forEach(function (b) {
+    b.onclick = function () {
+      document.querySelectorAll(".tab").forEach(function (x) { x.classList.toggle("sel", x === b); });
+      document.querySelectorAll(".page").forEach(function (p) { p.classList.toggle("show", p.id === "p-" + b.getAttribute("data-t")); });
+      window.scrollTo(0, 0);
+    };
+  });
+  document.getElementById("save").onclick = function () {
+    var out = {v: 3, on: KEYS.filter(function (k) { return st[k]; }), q: qf + "-" + qt};
+    if (pauseSet !== null) out.p = pauseSet;
+    if (tg && tg.sendData) { tg.sendData(JSON.stringify(out)); return; }   // Telegram carries it to the bot and closes
+    banner("Preview only: open this screen from the bot's Settings button to save. It would send: " + JSON.stringify(out));
+  };
+  function banner(t) { var b = document.getElementById("banner"); b.textContent = t; b.classList.add("show"); window.scrollTo(0, 0); }
+
+  var started = false;
+  function ready() {
+    if (started) return; started = true;
+    var w = window.Telegram && window.Telegram.WebApp;
+    tg = (w && w.platform && w.platform !== "unknown") ? w : null;
+    if (tg) { try { tg.ready(); tg.expand(); if (tg.setHeaderColor) tg.setHeaderColor("#0e1621"); if (tg.setBackgroundColor) tg.setBackgroundColor("#0e1621"); } catch (x) {} }
+    else banner("Preview: you can tap everything here. Saving works only when it is opened from the bot in Telegram.");
+    draw();
+  }
+  var sc = document.createElement("script");
+  sc.src = "https://telegram.org/js/telegram-web-app.js"; sc.onload = ready; sc.onerror = ready;
+  document.head.appendChild(sc);
+  setTimeout(ready, 2500);
+})();
+</script>
+</body>
+</html>
