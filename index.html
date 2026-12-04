@@ -180,6 +180,28 @@
     if (!added[f[1]]) { PAGES[f[1]].push("New"); added[f[1]] = 1; }
     PAGES[f[1]].push([f[0], f[5] === "1" ? 1 : 0, f[2].slice(0, 4), f[3].slice(0, 40), (f[4] || "").slice(0, 90)]); known[f[0]] = 1;
   });
+  // A role: the bot sends &a=<the only switches this person may have>&r=<role name>. Other switches, empty sections
+  // and empty tabs are not shown. (The bot checks again on save: a switch outside the role is refused.)
+  var allow = null;
+  if (q0.get("a") !== null) {
+    allow = {}; q0.get("a").split(",").forEach(function (k) { if (k) allow[k] = 1; });
+    Object.keys(PAGES).forEach(function (pg) {
+      var out = [], head = null;
+      PAGES[pg].forEach(function (it) {
+        if (typeof it === "string") { head = it; return; }
+        if (!allow[it[0]]) return;
+        if (head !== null) { out.push(head); head = null; }
+        out.push(it);
+      });
+      PAGES[pg] = out;
+      if (!out.length) {
+        var tb = document.querySelector('.tab[data-t="' + pg + '"]'); if (tb) tb.remove();
+      }
+    });
+    document.querySelector(".tabs").style.gridTemplateColumns = "repeat(" + document.querySelectorAll(".tab").length + ", 1fr)";
+    var hasLoad = PAGES.loads.length > 0, hotRow = document.querySelector('[data-k="hot"]');
+    if (!hasLoad && hotRow) { var hc = hotRow.parentNode, hs = hc.previousElementSibling; hc.remove(); if (hs && hs.className === "sec") hs.remove(); }
+  }
   var KEYS = ["vanner","nuka","quiet","hot"], DEF = {vanner:1,nuka:1,quiet:0,hot:0}, PAGE_KEYS = {};
   Object.keys(PAGES).forEach(function (pg) {
     var root = document.getElementById("p-" + pg), card = null, html = "";
@@ -208,6 +230,7 @@
     el.onchange = function () { if (id === "qf") qf = +el.value; else qt = +el.value; draw(); };
   });
   if (q.get("n")) document.getElementById("hello").textContent = "Hi " + q.get("n").slice(0, 24);
+  if (q.get("r")) document.getElementById("hello").textContent += " · " + q.get("r").slice(0, 24);
 
   function changed() { return JSON.stringify(st) + qf + "-" + qt !== first || pauseSet !== null; }
   function draw() {
