@@ -200,9 +200,10 @@
     });
     document.querySelector(".tabs").style.gridTemplateColumns = "repeat(" + document.querySelectorAll(".tab").length + ", 1fr)";
     var hasLoad = PAGES.loads.length > 0, hotRow = document.querySelector('[data-k="hot"]');
-    if (!hasLoad && hotRow) { var hc = hotRow.parentNode, hs = hc.previousElementSibling; hc.remove(); if (hs && hs.className === "sec") hs.remove(); }
+    if ((!hasLoad || !allow.hot) && hotRow) { var hc = hotRow.parentNode, hs = hc.previousElementSibling; hc.remove(); if (hs && hs.className === "sec") hs.remove(); }
   }
   var KEYS = ["vanner","nuka","quiet","hot"], DEF = {vanner:1,nuka:1,quiet:0,hot:0}, PAGE_KEYS = {};
+  if (allow && !document.querySelector('[data-k="hot"]')) KEYS = ["vanner","nuka","quiet","hot_none"];
   Object.keys(PAGES).forEach(function (pg) {
     var root = document.getElementById("p-" + pg), card = null, html = "";
     PAGE_KEYS[pg] = [];
