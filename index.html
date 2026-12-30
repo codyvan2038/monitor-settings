@@ -69,7 +69,7 @@
   .save { width: 100%; border: 0; border-radius: 14px; padding: 14px; font-size: 16.5px; font-weight: 700;
     background: var(--accent); color: #fff; cursor: pointer; }
   .save:disabled { background: var(--off); color: var(--muted); cursor: default; }
-  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin-top: 8px; }
+  .tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin-top: 8px; }
   .tab { background: none; border: 0; color: var(--muted); font-size: 12.5px; padding: 6px 0 2px; cursor: pointer; }
   .tab i { display: block; font-style: normal; font-size: 19px; line-height: 1.15; }
   .tab.sel { color: var(--accent); font-weight: 600; }
@@ -81,6 +81,20 @@
   .cnt { color: var(--muted); font-size: 12.5px; }
   .note { background: #14283d; border: 1px solid #1f3d5c; color: #cfe3f7; border-radius: 12px; padding: 10px 12px;
     font-size: 13.5px; margin: 12px 0 0; }
+  .wide { padding: 14px; } .wide output { float: right; font-weight: 700; }
+  input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); }
+  .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; margin-top: -6px; }
+  .g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 2px 14px 14px; }
+  .f { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 11px; display: block; color: var(--text); text-align: left; font: inherit; min-width: 0; }
+  .f i { display: block; font-style: normal; color: var(--muted); font-size: 12.5px; }
+  .f select { appearance: none; -webkit-appearance: none; width: 100%; background: none; border: 0; border-radius: 0; padding: 0; font-size: 16px; font-weight: 600; min-height: 24px; }
+  .f select option { background: #1f2c3a; }
+  .tkc { margin-bottom: 10px; }
+  .ownb { border: 0; background: none; color: #6ea8ff; font: inherit; font-weight: 600; font-size: 14.5px; min-height: 44px; padding: 0 14px; display: block; cursor: pointer; }
+  .sts { padding: 0 14px 14px; } .sts p { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; min-width: 46px; min-height: 44px; font-size: 14.5px; font-weight: 600; padding: 0 9px; cursor: pointer; }
+  .chips button.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -113,6 +127,7 @@
   <p class="sum" id="sum"></p>
 </div>
 <div class="page" id="p-loads"></div>
+<div class="page" id="p-offers"></div>
 <div class="page" id="p-safety"></div>
 <div class="page" id="p-trailers"></div>
 <div class="page" id="p-reports"></div>
@@ -122,6 +137,7 @@
   <div class="tabs">
     <button class="tab sel" data-t="home"><i>🏠</i>Home</button>
     <button class="tab" data-t="loads"><i>🚚</i>Loads</button>
+    <button class="tab" data-t="offers"><i>🎯</i>Offers</button>
     <button class="tab" data-t="safety"><i>🛡️</i>Safety</button>
     <button class="tab" data-t="trailers"><i>🚛</i>Trailers</button>
     <button class="tab" data-t="reports"><i>📄</i>Reports</button>
@@ -157,6 +173,8 @@
       ["dtnout",0,"✅","Detention check-out","The truck left: final detention time"],
       "Fleet",
       ["ctc",1,"🚛","CTC check","Truck not compliant, delivering to CA, NV, OR or WA"]],
+    offers: ["Load offers",
+      ["offers",0,"🎯","Load offers for my trucks","New broker loads near your empty trucks"]],
     safety: ["Safety",
       ["safe",1,"🚨","Safety alerts","Speeding 10+ mph over, hard brake, crash, near miss"],
       ["repeat",1,"🔁","Repeat offender","The same driver with repeated events"],
@@ -217,7 +235,7 @@
   Object.keys(PAGES).forEach(function (pg) {
     var root = document.getElementById("p-" + pg), card = null, html = "";
     PAGE_KEYS[pg] = [];
-    html += '<div class="allb"><button class="ab" data-all="1" data-pg="' + pg + '">All on</button><button class="ab" data-all="0" data-pg="' + pg + '">All off</button></div>';
+    if (pg !== "offers") html += '<div class="allb"><button class="ab" data-all="1" data-pg="' + pg + '">All on</button><button class="ab" data-all="0" data-pg="' + pg + '">All off</button></div>';
     PAGES[pg].forEach(function (it) {
       if (typeof it === "string") { html += (card ? "</div>" : "") + '<div class="sec">' + esc(it) + '</div><div class="card">'; card = 1; return; }
       KEYS.push(it[0]); DEF[it[0]] = it[1]; if (it[5]) FILT[it[0]] = 1; else PAGE_KEYS[pg].push(it[0]);
@@ -225,6 +243,62 @@
     });
     root.innerHTML = (NOTES[pg] ? '<div class="note">' + NOTES[pg] + '</div>' : "") + html + "</div>";
   });
+  // Load offers (Cody 12/29): the bot sends &of={"mi":empty miles,"len":trip,"rpm":rate,"to":[states],"t":{own settings},"u":[truck numbers]}
+  var OF = null, ofFirst = "", ofOpen = "", US = [];
+  var LEN = [[0, "Any"], [250, "250+ mi"], [500, "500+ mi"], [1000, "1,000+ mi"]], RPM = [[0, "Any"], [1.5, "$1.50 / mi"], [2, "$2.00 / mi"], [2.5, "$2.50 / mi"], [3, "$3.00 / mi"]];
+  var MI = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500].map(function (x) { return [x, x + " mi"]; });
+  var STS = "AL AR AZ CA CO CT DE FL GA IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY".split(" ");
+  function one(d, b) {
+    d = d && typeof d === "object" ? d : {};
+    function ok(v, arr, def) { return arr.some(function (a) { return a[0] === v; }) ? v : def; }
+    return {mi: ok(d.mi, MI, b.mi), len: ok(d.len, LEN, b.len), rpm: ok(d.rpm, RPM, b.rpm), to: Array.isArray(d.to) ? d.to.filter(function (s) { return STS.indexOf(s) >= 0; }) : b.to.slice()};
+  }
+  (function () {
+    var d = {}; try { d = JSON.parse(q0.get("of") || "{}") || {}; } catch (x) {}
+    US = (Array.isArray(d.u) ? d.u : []).filter(function (u) { return /^\d{2,7}$/.test(u); }).slice(0, 60);
+    OF = one(d, {mi: 100, len: 0, rpm: 0, to: []}); OF.t = {};
+    US.forEach(function (u) {
+      var x = (d.t || {})[u] || {}; OF.t[u] = {off: x.off ? 1 : 0, own: "mi" in x ? one(x, OF) : null};
+    });
+    ofFirst = JSON.stringify(OF);
+    var root = document.getElementById("p-offers");
+    if (!root.innerHTML || (allow && !allow.offers)) return;
+    root.insertAdjacentHTML("beforeend", '<div id="ofr"><div class="sec">For all my trucks</div><div class="card"><div class="wide"><label for="ofmi">Empty miles to pickup</label><output id="ofmo"></output>' +
+      '<input type="range" id="ofmi" min="50" max="500" step="50"><div class="ends"><span>50 mi</span><span>500 mi</span></div></div><div class="g" id="ofg"></div><div id="ofs"></div></div>' +
+      '<div class="sec">My trucks</div><div id="oft"></div><p class="sum">You get a message only for a load your truck can reach in time. A load with no rate always comes. Check with the broker before you plan it.</p></div>');
+    function sel(p, k, arr, v) { return '<select data-of="' + p + '" data-f="' + k + '">' + arr.map(function (a) { return '<option value="' + a[0] + '"' + (a[0] === v ? " selected" : "") + ">" + a[1] + "</option>"; }).join("") + "</select>"; }
+    function cfg(p) { return p === "all" ? OF : OF.t[p].own; }
+    function fields(p, c) {
+      return (p !== "all" ? '<label class="f"><i>Empty miles up to</i>' + sel(p, "mi", MI, c.mi) + "</label>" : "") + '<label class="f"><i>Trip length</i>' + sel(p, "len", LEN, c.len) + '</label><label class="f"><i>Lowest rate</i>' +
+        sel(p, "rpm", RPM, c.rpm) + '</label><button class="f" data-to="' + p + '"' + (p === "all" ? ' style="grid-column:1/-1"' : "") + "><i>Going to</i><b>" + (c.to.length ? c.to.join(", ") : "Anywhere") + "</b></button>";
+    }
+    function chips(p, c) { return '<div class="sts"><p>Tap the states you want. Nothing picked means anywhere.</p><div class="chips">' + STS.map(function (s) { return '<button data-s="' + s + '" data-p="' + p + '"' + (c.to.indexOf(s) >= 0 ? ' class="sel"' : "") + ">" + s + "</button>"; }).join("") + "</div></div>"; }
+    window.ofDraw = function () {
+      document.getElementById("ofr").style.display = st.offers ? "" : "none";
+      document.getElementById("ofmi").value = OF.mi; document.getElementById("ofmo").textContent = OF.mi + " mi";
+      document.getElementById("ofg").innerHTML = fields("all", OF); document.getElementById("ofs").innerHTML = ofOpen === "all" ? chips("all", OF) : "";
+      document.getElementById("oft").innerHTML = US.length ? US.map(function (u) {
+        var x = OF.t[u];
+        return '<div class="card tkc"><div class="row' + (x.off ? "" : " on") + '" data-u="' + u + '"><div class="lbl"><b>Truck ' + u + "</b><span>" + (x.off ? "No offers for this truck" : x.own ? "Own settings" : "Same settings as all trucks") + '</span></div><div class="sw"></div></div>' +
+          (x.off ? "" : (x.own ? '<div class="g">' + fields(u, x.own) + "</div>" + (ofOpen === u ? chips(u, x.own) : "") : "") + '<button class="ownb" data-own="' + u + '">' + (x.own ? "Use the settings for all trucks" : "Different settings for this truck") + "</button>") + "</div>";
+      }).join("") : '<div class="note">No trucks found under your name on the board. Type start in the bot after the board is updated.</div>';
+    };
+    document.getElementById("ofmi").addEventListener("input", function () { OF.mi = +this.value; document.getElementById("ofmo").textContent = OF.mi + " mi"; });
+    root.addEventListener("change", function (e) { var d = e.target.dataset; if (d && d.of) cfg(d.of)[d.f] = +e.target.value; draw(); });
+    root.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-u],[data-own],[data-to],[data-s]"); if (!b) return; var v = b.dataset;
+      if (v.u) OF.t[v.u].off = OF.t[v.u].off ? 0 : 1;
+      else if (v.own) { var x = OF.t[v.own]; x.own = x.own ? null : one(OF, OF); if (ofOpen === v.own) ofOpen = ""; }
+      else if (v.to) ofOpen = ofOpen === v.to ? "" : v.to;
+      else { var c = cfg(v.p), i = c.to.indexOf(v.s); if (i >= 0) c.to.splice(i, 1); else { c.to.push(v.s); c.to.sort(); } }
+      draw();
+    });
+  })();
+  function ofOut() {
+    var o = {mi: OF.mi, len: OF.len, rpm: OF.rpm, to: OF.to, t: {}};
+    US.forEach(function (u) { var x = OF.t[u], y = {}; if (x.own) y = {mi: x.own.mi, len: x.own.len, rpm: x.own.rpm, to: x.own.to}; if (x.off) y.off = 1; if (Object.keys(y).length) o.t[u] = y; });
+    return o;
+  }
   var q = q0, st = {}, tg = null, on = q.get("on");
   var onSet = {}; (on || "").split(",").forEach(function (k) { if (k) onSet[k] = 1; });
   KEYS.forEach(function (k) { st[k] = on === null ? DEF[k] : (onSet[k] ? 1 : 0); });
@@ -243,7 +317,7 @@
   if (q.get("n")) document.getElementById("hello").textContent = "Hi " + q.get("n").slice(0, 24);
   if (q.get("r")) document.getElementById("hello").textContent += " · " + q.get("r").slice(0, 24);
 
-  function changed() { return JSON.stringify(st) + qf + "-" + qt !== first || pauseSet !== null; }
+  function changed() { return JSON.stringify(st) + qf + "-" + qt !== first || pauseSet !== null || JSON.stringify(OF) !== ofFirst; }
   function draw() {
     document.querySelectorAll("[data-k]").forEach(function (el) {
       var k = el.getAttribute("data-k");
@@ -254,11 +328,12 @@
     document.querySelectorAll("[data-with]").forEach(function (el) {
       el.classList.toggle("gone", !el.getAttribute("data-with").split(",").some(function (k) { return st[k]; }));
     });
+    if (window.ofDraw) window.ofDraw();
     document.getElementById("times").classList.toggle("show", !!st.quiet);
     var p = pauseSet !== null ? pauseSet : pause;
     document.getElementById("pauseTxt").textContent = p > 0 ? "Paused for " + (p >= 60 ? Math.round(p / 60 * 10) / 10 + " h" : p + " min") + (pauseSet !== null ? " after you save" : " more") : "Not paused";
     document.querySelectorAll(".pb").forEach(function (b) { b.classList.toggle("sel", pauseSet !== null && +b.getAttribute("data-p") === pauseSet); });
-    var all = KEYS.slice(4).filter(function (k) { return !FILT[k]; }), n = all.filter(function (k) { return st[k]; }).length;
+    var all = KEYS.slice(4).filter(function (k) { return !FILT[k] && k !== "offers"; }), n = all.filter(function (k) { return st[k]; }).length;
     var co = [st.vanner ? "Vanner" : "", st.nuka ? "NUKA" : ""].filter(Boolean).join(" + ") || "no company";
     document.getElementById("sum").textContent = "You have " + n + " of " + all.length + " update types on for " + co + (st.hot ? ", load alerts for HOT only" : "") + ".";
     var sv = document.getElementById("save"), ch = changed();
@@ -286,6 +361,7 @@
   });
   document.getElementById("save").onclick = function () {
     var out = {v: 3, on: KEYS.filter(function (k) { return st[k]; }), q: qf + "-" + qt};
+    if (JSON.stringify(OF) !== ofFirst) out.of = ofOut();
     if (pauseSet !== null) out.p = pauseSet;
     if (tg && tg.sendData) { tg.sendData(JSON.stringify(out)); return; }   // Telegram carries it to the bot and closes
     banner("Preview only: open this screen from the bot's Settings button to save. It would send: " + JSON.stringify(out));
