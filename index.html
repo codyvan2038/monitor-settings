@@ -26,6 +26,14 @@
     min-height: 60px; cursor: pointer; user-select: none; }
   .row:last-child { border-bottom: 0; }
   .row.locked { cursor: default; }
+  .row.child { padding-left: 30px; background: #131c26; min-height: 54px; }
+  .row.child .ico { width: 28px; height: 28px; flex-basis: 28px; font-size: 14px; }
+  .row.child .lbl b { font-size: 14.5px; }
+  .row.child.gone { display: none; }
+  .caution { display: none; background: #3a1519; color: #ffb4b4; border-left: 3px solid #e5484d; padding: 10px 14px;
+    font-size: 13px; line-height: 1.4; border-bottom: 1px solid var(--line); }
+  .row.on:not(.gone) + .caution { display: block; }
+  .caution b { color: #ff8a8a; }
   .ico { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; background: var(--card2);
     display: grid; place-items: center; font-size: 17px; }
   .lbl { flex: 1; min-width: 0; }
@@ -134,6 +142,7 @@
       ["rc",1,"📄","Rate confirmation received","A broker sent a rate con"],
       "No reply",
       ["mail",0,"📧","Email no reply","A broker's email is waiting for an answer"],
+      ["own",0,"👤","Only my loads","Alerts only for your own trucks and loads",["mail","still"],"You will not receive alerts for emails that are not matched to your trucks. If a load is not in PCS yet, its emails will not reach you here."],
       ["tg",0,"💬","Telegram no reply","A driver's or broker's message is waiting"],
       ["still",0,"⏳","Still no reply","Reminder that the same item is still unanswered"],
       "Watch",
@@ -203,7 +212,7 @@
     var hasLoad = PAGES.loads.length > 0, hotRow = document.querySelector('[data-k="hot"]');
     if ((!hasLoad || !allow.hot) && hotRow) { var hc = hotRow.parentNode, hs = hc.previousElementSibling; hc.remove(); if (hs && hs.className === "sec") hs.remove(); }
   }
-  var KEYS = ["vanner","nuka","quiet","hot"], DEF = {vanner:1,nuka:1,quiet:0,hot:0}, PAGE_KEYS = {};
+  var KEYS = ["vanner","nuka","quiet","hot"], DEF = {vanner:1,nuka:1,quiet:0,hot:0}, PAGE_KEYS = {}, FILT = {};
   if (allow && !document.querySelector('[data-k="hot"]')) KEYS = ["vanner","nuka","quiet","hot_none"];
   Object.keys(PAGES).forEach(function (pg) {
     var root = document.getElementById("p-" + pg), card = null, html = "";
@@ -211,8 +220,8 @@
     html += '<div class="allb"><button class="ab" data-all="1" data-pg="' + pg + '">All on</button><button class="ab" data-all="0" data-pg="' + pg + '">All off</button></div>';
     PAGES[pg].forEach(function (it) {
       if (typeof it === "string") { html += (card ? "</div>" : "") + '<div class="sec">' + esc(it) + '</div><div class="card">'; card = 1; return; }
-      KEYS.push(it[0]); DEF[it[0]] = it[1]; PAGE_KEYS[pg].push(it[0]);
-      html += '<div class="row" data-k="' + esc(it[0]) + '"><div class="ico">' + esc(it[2]) + '</div><div class="lbl"><b>' + esc(it[3]) + '</b><span>' + esc(it[4]) + '</span></div><div class="sw"></div></div>';
+      KEYS.push(it[0]); DEF[it[0]] = it[1]; if (it[5]) FILT[it[0]] = 1; else PAGE_KEYS[pg].push(it[0]);
+      html += '<div class="row' + (it[5] ? " child" : "") + '"' + (it[5] ? ' data-with="' + it[5].join(",") + '"' : "") + ' data-k="' + esc(it[0]) + '"><div class="ico">' + esc(it[2]) + '</div><div class="lbl"><b>' + esc(it[3]) + '</b><span>' + esc(it[4]) + '</span></div><div class="sw"></div></div>' + (it[6] ? '<div class="caution" role="note"><b>Caution:</b> ' + esc(it[6]) + '</div>' : "");
     });
     root.innerHTML = (NOTES[pg] ? '<div class="note">' + NOTES[pg] + '</div>' : "") + html + "</div>";
   });
@@ -241,11 +250,15 @@
       el.classList.toggle("on", !!st[k]);
       var stEl = el.querySelector(".st"); if (stEl) stEl.textContent = st[k] ? "Updates on" : "Updates off";
     });
+    // a switch inside another one is shown only while that one is on
+    document.querySelectorAll("[data-with]").forEach(function (el) {
+      el.classList.toggle("gone", !el.getAttribute("data-with").split(",").some(function (k) { return st[k]; }));
+    });
     document.getElementById("times").classList.toggle("show", !!st.quiet);
     var p = pauseSet !== null ? pauseSet : pause;
     document.getElementById("pauseTxt").textContent = p > 0 ? "Paused for " + (p >= 60 ? Math.round(p / 60 * 10) / 10 + " h" : p + " min") + (pauseSet !== null ? " after you save" : " more") : "Not paused";
     document.querySelectorAll(".pb").forEach(function (b) { b.classList.toggle("sel", pauseSet !== null && +b.getAttribute("data-p") === pauseSet); });
-    var all = KEYS.slice(4), n = all.filter(function (k) { return st[k]; }).length;
+    var all = KEYS.slice(4).filter(function (k) { return !FILT[k]; }), n = all.filter(function (k) { return st[k]; }).length;
     var co = [st.vanner ? "Vanner" : "", st.nuka ? "NUKA" : ""].filter(Boolean).join(" + ") || "no company";
     document.getElementById("sum").textContent = "You have " + n + " of " + all.length + " update types on for " + co + (st.hot ? ", load alerts for HOT only" : "") + ".";
     var sv = document.getElementById("save"), ch = changed();
